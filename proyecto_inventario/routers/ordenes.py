@@ -9,7 +9,6 @@ from models.repuesto import Repuesto as RepuestoModel
 from models.orden_repuesto import OrdenRepuesto as OrdenRepuestoModel
 from typing import Optional, List
 from schemas.ordenes import OrdenCreate, OrdenPatch, OrdenResponse, AgregarRepuestoOrden, RepuestoEnOrdenResponse
-from dependencias import verificar_api_key, parametros_paginacion
 from sqlalchemy.orm import joinedload, selectinload
 
 router = APIRouter(prefix="/ordenes", tags=["Gestionar ordenes"])
@@ -17,7 +16,6 @@ router = APIRouter(prefix="/ordenes", tags=["Gestionar ordenes"])
 @router.get("/", response_model=List[OrdenResponse])
 async def obtener_ordenes(
     estado: Optional[str] = None,
-    paginacion: dict = Depends(parametros_paginacion), 
     db: AsyncSession = Depends(obtener_bd)
 ):
     sentencia = select(OrdenModel).options(joinedload(OrdenModel.mecanico))
@@ -44,7 +42,6 @@ async def obtener_orden_por_id(
 @router.post("/", status_code=201)
 async def crear_orden(
     orden: OrdenCreate,
-    api_key: str = Depends(verificar_api_key), 
     db: AsyncSession = Depends(obtener_bd)
 ):
 

@@ -1,27 +1,46 @@
-from fastapi import Header, HTTPException, Query
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
 
-async def verificar_api_key(x_api_key: str = Header(..., description="API Key secreta del taller")):
-    if x_api_key != "Sena2026":
-        raise HTTPException(status_code=401, detail="Acceso denegado, API Key invalido")
-    return x_api_key
+from core.config import settings
+from core.database import obtener_bd
+from core.security import ALGORITMO
+from models.usuario import Usuario as UsuarioModel
 
-def parametros_paginacion(
-    skip: int = Query(0, description="Cuantos registros saltar"),
-    limit: int = Query(10, description="Limite de registros a devolver")
-):
-    return {"skip": skip, "limit": limit}
+# Le indica a swagger cual es la URL desde la que se obtiene el token
+oauth2_scheme= OAuth2PasswordBearer(tokenURL="/auth/login")
 
-async def simular_base_datos():
-    print("1. [DEPENDENCIA] Abriendo la conexión con el Json...")
-    yield "Conexión está lista"
-    print("3. [DEPENDENCIA] Cerrando archivo Json y liberando memoria...")
+async def obtener_usuario_actual(
+        token: str = Depends(oauth2_scheme),
+        db: AsyncSession = Depends(obtener_bd)
+) -> UsuarioModel:
+    exception_credenciales = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Token Invalido o expirado",
+        headers={"WWW-Authenticate": "Bearer"}
+    )
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITMO])
+        email: str = payload.get("sub")
+        if email is None:
+            raise exception_credenciales
+    except jwt.PyJWTError:
+        raise exception_credenciales
 
-async def verificar_gerente(x_role: str = Header(...)):
-    if x_role != "Gerente":
-        raise HTTPException(status_code=403, detail="Acceso denegado, no tiene permisos de Gerente")
-    return x_role
+    resultado = await db.execute(select(UsuarioModel).where(UsuarioModel.email == email))
+    usuario = resultado.scalar_one_or_none
 
-async def verificar_auditor(x_role: str = Header(...)):
-    if x_role != "Gerente" and x_role != "Auditor":
-        raise HTTPException(status_code="Acceso denegado, no tiene permisos de Auditor")
-    return x_role
+    if usuario is None or not usuario.activo:
+        raise exception_credenciales
+    return usuario
+
+async def requerir_gerente(usuario_actual: UsuarioModel = Depends(obtener_usuario_actual)):
+    if usuario_actual.rol != "gerente":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso denegado: No eres gerente."
+        )
+
+    return usuario_actual

@@ -7,22 +7,17 @@ from typing import List, Optional
 from core.database import obtener_bd
 from models.repuesto import Repuesto as RepuestoModel
 from schemas.repuestos import RepuestoCreate, RepuestoPatch, RepuestoResponse
-from dependencias import parametros_paginacion
-
 router = APIRouter(prefix="/repuestos", tags=["Gestión de Repuestos"])
 
 @router.get("/", response_model=List[RepuestoResponse])
 async def listar_repuestos(
     solo_con_stock: bool = Query(False, description="Filtrar únicamente repuestos disponibles"),
-    paginacion: dict = Depends(parametros_paginacion),
     db: AsyncSession = Depends(obtener_bd)
 ):
     sentencia = select(RepuestoModel)
 
     if solo_con_stock:
         sentencia = sentencia.where(RepuestoModel.stock_actual > 0)
-
-    sentencia = sentencia.offset(paginacion["skip"]).limit(paginacion["limit"])
     resultado = await db.execute(sentencia)
     return resultado.scalars().all()
 
