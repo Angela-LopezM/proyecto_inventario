@@ -11,5 +11,8 @@ class Mecanico(Base):
     nombre_completo = Column(String(100), nullable=False)
     especialidad = Column(String(50))
     activo = Column(Boolean, default=True)
+    telefono = Column(String(15), nullable=True)
+    tarifa_hora = Column(float, default=25000.0)
+    tarifa_dia = Column(float, default=100000.0)
 
     ordenes = relationship("Orden", back_populates="mecanico") # back_populates crea el puente bidireccional

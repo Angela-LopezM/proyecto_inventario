@@ -16,15 +16,8 @@ from core.database import engine, Base
 # Lifespan: código que se ejecuta antes de que FastAPI arranque
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Lo que pasa al encender el server
-    print("---Conectando con la bd y creando las tablas---")
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
     print("Base de datos lista.")
-
     yield
-
     print("Apagando el servidor y limpiando recursos.")
 
 app = FastAPI(
